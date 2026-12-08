@@ -1,8 +1,7 @@
 namespace Application.Sessions;
 
 /// <summary>
-/// Persists encrypted WTelegramClient session blobs.
-/// Implemented in Infrastructure (Postgres).
+/// Persists WTelegramClient session blobs.
 /// </summary>
 public interface IUserSessionStore
 {

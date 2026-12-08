@@ -1,107 +1,97 @@
-using Application.Security;
+using System.Collections.Concurrent;
+using Application.Configuration;
 using Application.Sessions;
-using Domain.Sessions;
-using Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Infrastructure.Sessions;
 
 public sealed class UserSessionStore : IUserSessionStore
 {
-    private readonly IDbContextFactory<AppDbContext> _dbFactory;
-    private readonly ISessionCipher _cipher;
+    private readonly TelegramOptions _options;
     private readonly ILogger<UserSessionStore> _logger;
+    private readonly ConcurrentDictionary<long, SemaphoreSlim> _fileLocks = new();
 
-    public UserSessionStore(
-        IDbContextFactory<AppDbContext> dbFactory,
-        ISessionCipher cipher,
-        ILogger<UserSessionStore> logger)
+    public UserSessionStore(IOptions<TelegramOptions> options, ILogger<UserSessionStore> logger)
     {
-        _dbFactory = dbFactory;
-        _cipher = cipher;
+        _options = options.Value;
         _logger = logger;
     }
 
-    public async Task<bool> ExistsAsync(long userId, CancellationToken ct = default)
-    {
-        await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        return await db.UserSessions.AsNoTracking()
-            .AnyAsync(x => x.TelegramUserId == userId && x.IsActive, ct);
-    }
+    public Task<bool> ExistsAsync(long userId, CancellationToken ct = default) =>
+        Task.FromResult(File.Exists(GetSessionPath(userId)));
 
     public async Task<byte[]?> LoadAsync(long userId, CancellationToken ct = default)
     {
-        await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        var row = await db.UserSessions.AsNoTracking()
-            .FirstOrDefaultAsync(x => x.TelegramUserId == userId && x.IsActive, ct);
-        if (row is null)
-        {
-            _logger.LogInformation("No stored session for user {UserId} — fresh login required", userId);
-            return null;
-        }
+        var path = GetSessionPath(userId);
+        var fileLock = _fileLocks.GetOrAdd(userId, static _ => new SemaphoreSlim(1, 1));
+        await fileLock.WaitAsync(ct);
         try
         {
-            var bytes = _cipher.Decrypt(row.SessionBytes, row.Nonce, row.Tag);
-            _logger.LogInformation("Loaded session for user {UserId} ({Bytes} bytes, last used {LastUsedAt:u})",
-                userId, bytes.Length, row.LastUsedAt);
+            if (!File.Exists(path))
+            {
+                _logger.LogInformation("No stored session for user {UserId}; fresh login required", userId);
+                return null;
+            }
+
+            var bytes = await File.ReadAllBytesAsync(path, ct);
+            _logger.LogInformation("Loaded local session for user {UserId} ({Bytes} bytes)", userId, bytes.Length);
             return bytes;
         }
-        catch (Exception ex)
+        finally
         {
-            _logger.LogError(ex,
-                "Failed to decrypt session for user {UserId}. The encryption key may have changed.", userId);
-            return null;
+            fileLock.Release();
         }
     }
 
-    public async Task SaveAsync(long userId, byte[] sessionBytes, string? phone, string? displayName, CancellationToken ct = default)
+    public async Task SaveAsync(
+        long userId,
+        byte[] sessionBytes,
+        string? phone,
+        string? displayName,
+        CancellationToken ct = default)
     {
-        var (cipher, nonce, tag) = _cipher.Encrypt(sessionBytes);
-        var now = DateTime.UtcNow;
+        var path = GetSessionPath(userId);
+        var directory = Path.GetDirectoryName(path)
+            ?? throw new InvalidOperationException($"Session path '{path}' has no directory.");
+        Directory.CreateDirectory(directory);
 
-        await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        var existing = await db.UserSessions.FirstOrDefaultAsync(x => x.TelegramUserId == userId, ct);
-        if (existing is null)
+        var fileLock = _fileLocks.GetOrAdd(userId, static _ => new SemaphoreSlim(1, 1));
+        await fileLock.WaitAsync(ct);
+        var temporaryPath = path + ".tmp";
+        try
         {
-            db.UserSessions.Add(new UserSession
-            {
-                TelegramUserId = userId,
-                PhoneNumber = phone,
-                DisplayName = displayName,
-                SessionBytes = cipher,
-                Nonce = nonce,
-                Tag = tag,
-                CreatedAt = now,
-                LastUsedAt = now,
-                IsActive = true
-            });
+            await File.WriteAllBytesAsync(temporaryPath, sessionBytes, ct);
+            File.Move(temporaryPath, path, overwrite: true);
+            _logger.LogDebug("Saved local session for user {UserId} ({Bytes} bytes)", userId, sessionBytes.Length);
         }
-        else
+        finally
         {
-            existing.SessionBytes = cipher;
-            existing.Nonce = nonce;
-            existing.Tag = tag;
-            existing.LastUsedAt = now;
-            existing.IsActive = true;
-            if (!string.IsNullOrWhiteSpace(phone)) existing.PhoneNumber = phone;
-            if (!string.IsNullOrWhiteSpace(displayName)) existing.DisplayName = displayName;
+            if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+            fileLock.Release();
         }
-        await db.SaveChangesAsync(ct);
     }
 
-    public async Task TouchAsync(long userId, CancellationToken ct = default)
-    {
-        await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        var row = await db.UserSessions.FirstOrDefaultAsync(x => x.TelegramUserId == userId, ct);
-        if (row is null) return;
-        row.LastUsedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
-    }
+    public Task TouchAsync(long userId, CancellationToken ct = default) => Task.CompletedTask;
 
     public async Task DeleteAsync(long userId, CancellationToken ct = default)
     {
-        await using var db = await _dbFactory.CreateDbContextAsync(ct);
-        await db.UserSessions.Where(x => x.TelegramUserId == userId).ExecuteDeleteAsync(ct);
+        var path = GetSessionPath(userId);
+        var fileLock = _fileLocks.GetOrAdd(userId, static _ => new SemaphoreSlim(1, 1));
+        await fileLock.WaitAsync(ct);
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+        finally
+        {
+            fileLock.Release();
+        }
+    }
+
+    private string GetSessionPath(long userId)
+    {
+        if (userId == 0) return _options.ResolvedSessionPathname;
+        return Path.Combine(_options.ResolvedOutputDirectory, "sessions", $"{userId}.session");
     }
 }

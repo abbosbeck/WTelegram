@@ -9,7 +9,7 @@ namespace Infrastructure.Sessions;
 
 /// <summary>
 /// Owns one WTelegramClient instance per Telegram user.
-/// - Clients are lazily created and re-hydrated from Postgres.
+/// - Clients are lazily created and restored from local session files.
 /// - Idle clients are evicted by <see cref="SessionPoolEvictionService"/>.
 /// - All sessions share the same ApiId/ApiHash from <see cref="TelegramOptions"/>.
 /// </summary>
@@ -68,8 +68,8 @@ public sealed class SessionPool : IAsyncDisposable
             await EnsureCapacityAsync(ct);
 
             var initial = await _store.LoadAsync(userId, ct);
-            var stream = new PostgresSessionStream(userId, initial, _store,
-                _loggerFactory.CreateLogger<PostgresSessionStream>());
+            var stream = new SessionStream(userId, initial, _store,
+                _loggerFactory.CreateLogger<SessionStream>());
 
             var configCallback = BuildConfigCallback(userId);
             var client = new Client(configCallback, stream);
@@ -160,13 +160,8 @@ public sealed class SessionPool : IAsyncDisposable
 
     private string AwaitFromLogin(long userId, Func<LoginSession, Task<string>> selector)
     {
-        var login = _loginCoordinator.Get(userId);
-
-        if(login is null)
-        {
-            var user = _store.LoadAsync(userId, CancellationToken.None).GetAwaiter().GetResult();
-        }
-
+        var login = _loginCoordinator.Get(userId)
+            ?? throw new InvalidOperationException("Login was not started. Start the login flow and try again.");
         return selector(login).GetAwaiter().GetResult();
     }
 

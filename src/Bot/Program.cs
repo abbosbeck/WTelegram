@@ -1,9 +1,6 @@
 using Application;
 using Application.Configuration;
-using Application.Security;
 using Infrastructure;
-using Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -46,15 +43,6 @@ internal static class Program
         builder.Services.AddHostedService<BotUpdateHandler>();
 
         using var host = builder.Build();
-
-        // Validate AES key eagerly + apply EF migrations.
-        _ = host.Services.GetRequiredService<ISessionCipher>();
-        await using (var scope = host.Services.CreateAsyncScope())
-        {
-            var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>();
-            await using var db = await dbFactory.CreateDbContextAsync();
-            await db.Database.MigrateAsync();
-        }
 
         var wtLogger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("WTelegram");
         WTelegram.Helpers.Log = (level, message) => wtLogger.Log((LogLevel)level, "{Message}", message);

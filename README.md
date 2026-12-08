@@ -35,8 +35,10 @@ The app reads configuration from these sources, in order (later wins):
 
 1. `appsettings.json`
 2. `appsettings.Local.json` *(git-ignored, ideal for local overrides)*
-3. User-secrets (`UserSecretsId` is set in `PoC.csproj`)
-4. Environment variables (prefix `Telegram__`)
+3. User-secrets
+4. Environment variables
+
+No database or encryption-key setup is required. Sessions are saved as local files under the output directory.
 
 ### Settings
 
@@ -44,17 +46,24 @@ The app reads configuration from these sources, in order (later wins):
 |------------------------------|--------------------------------------------------------|--------------------------------------------|
 | `Telegram:ApiId`             | Numeric API ID from my.telegram.org                    | *(required)*                               |
 | `Telegram:ApiHash`           | API hash from my.telegram.org                          | *(required)*                               |
-| `Telegram:OutputDirectory`   | Where downloaded videos are saved                      | `%USERPROFILE%\TelegramDownloads`          |
-| `Telegram:SessionPathname`   | Path to WTelegram session file (relative → joins with `OutputDirectory`) | `telegram_session.dat`         |
+| `Telegram:OutputDirectory`   | Where downloads and bot session files are saved        | `%USERPROFILE%\TelegramDownloads`          |
+| `Telegram:SessionPathname`   | Console session file (relative paths use `OutputDirectory`) | `telegram_session.dat`                 |
+| `Bot:Token`                  | Telegram Bot API token; required only for the bot app   | *(required for Bot)*                       |
 
 ### Setting credentials
 
 **Option A – user-secrets (recommended for dev):**
 
 ```powershell
-cd PoC
-dotnet user-secrets set "Telegram:ApiId"   "1234567"
+cd src\ConsoleUI
+dotnet user-secrets set "Telegram:ApiId" "1234567"
 dotnet user-secrets set "Telegram:ApiHash" "your-api-hash"
+```
+
+For the bot, run the same commands from `src\Bot` and also set its token:
+
+```powershell
+dotnet user-secrets set "Bot:Token" "your-bot-token"
 ```
 
 **Option B – environment variables:**
@@ -64,7 +73,7 @@ $env:Telegram__ApiId   = "1234567"
 $env:Telegram__ApiHash = "your-api-hash"
 ```
 
-**Option C – `PoC/appsettings.Local.json`** (already git-ignored):
+**Option C – `src/ConsoleUI/appsettings.Local.json` or `src/Bot/appsettings.Local.json`** (git-ignored):
 
 ```json
 {
@@ -75,7 +84,7 @@ $env:Telegram__ApiHash = "your-api-hash"
 }
 ```
 
-If `ApiId` / `ApiHash` are missing the app throws a clear `InvalidOperationException` on startup.
+The bot file also needs a `Bot` section containing its `Token`. Missing credentials produce a clear configuration error when the app starts using Telegram.
 
 ---
 
@@ -83,9 +92,11 @@ If `ApiId` / `ApiHash` are missing the app throws a clear `InvalidOperationExcep
 
 ```powershell
 git clone https://github.com/abbosbeck/WTelegram.git
-cd WTelegram/PoC
+cd WTelegram\src\ConsoleUI
 dotnet run
 ```
+
+To run the bot instead, use `cd ..\Bot` followed by `dotnet run`.
 
 On first launch you'll be prompted for:
 
@@ -117,9 +128,9 @@ Videos land in `OutputDirectory`. Existing filenames are suffixed with the messa
 ## Security notes
 
 - **Never commit your `ApiHash`** — it's effectively a credential. Use user-secrets, env vars, or `appsettings.Local.json`.
-- The session file (`telegram_session.dat` by default) contains your authentication keys. Treat it like a password:
+- Local session files contain your authentication keys. The console uses `telegram_session.dat`; the bot uses one file per user under `TelegramDownloads\sessions`. Treat them like passwords:
   - `.gitignore` already excludes `*.session` and `telegram_session*`.
-  - Don't share it, don't commit it, don't store it in a synced cloud folder unencrypted.
+  - Don't share them, commit them, or place them in an untrusted synced folder.
 - If you previously committed a real `ApiHash`, **rotate it at my.telegram.org** and consider rewriting git history (`git filter-repo` / BFG).
 
 ---

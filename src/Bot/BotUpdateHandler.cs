@@ -584,7 +584,7 @@ internal sealed class BotUpdateHandler : BackgroundService
             _loginCoordinator.Cancel(convo.UserId);
         }
         var text = success
-            ? "✅ Signed in. Your session is stored encrypted in Postgres."
+            ? "✅ Signed in. Your session is saved locally."
             : $"❌ Login failed: {message}";
         try
         {
@@ -1413,11 +1413,6 @@ internal sealed class BotUpdateHandler : BackgroundService
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    /// <summary>
-    /// Returns true if the user has a session available — either already
-    /// rehydrated in-memory, or sitting encrypted in Postgres ready to be loaded.
-    /// Only prompts the user to /login when neither is true.
-    /// </summary>
     private static long GetChatIdForPeer(InputPeer peer) => peer switch
     {
         InputPeerChannel c => c.channel_id,

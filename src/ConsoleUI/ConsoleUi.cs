@@ -110,13 +110,11 @@ internal sealed class ConsoleUi : BackgroundService
 
     private async Task<Client> GetOwnerClientAsync(CancellationToken ct)
     {
-        if (_telegramOptions.OwnerUserId == 0)
-            throw new InvalidOperationException(
-                "Telegram:OwnerUserId is not configured. Set your Telegram user ID via user-secrets.");
-
-        var userId = _telegramOptions.OwnerUserId;
+        const long userId = 0;
         if (_sessionPool.IsCached(userId))
             return await _sessionPool.AcquireAsync(userId, ct);
+
+        EnsureTelegramCredentials();
 
         var login = new LoginSession(userId);
         if (!_loginCoordinator.TryRegister(userId, login))
@@ -132,6 +130,33 @@ internal sealed class ConsoleUi : BackgroundService
         {
             _loginCoordinator.Cancel(userId);
             throw;
+        }
+    }
+
+    private void EnsureTelegramCredentials()
+    {
+        while (_telegramOptions.ApiId <= 0)
+        {
+            var rawApiId = _prompt.Ask("Telegram API ID (from https://my.telegram.org): ");
+            if (int.TryParse(rawApiId, out var apiId) && apiId > 0)
+            {
+                _telegramOptions.ApiId = apiId;
+                break;
+            }
+
+            SysConsole.WriteLine("API ID must be a positive number.");
+        }
+
+        while (string.IsNullOrWhiteSpace(_telegramOptions.ApiHash))
+        {
+            var apiHash = _prompt.Ask("Telegram API hash (from https://my.telegram.org): ");
+            if (!string.IsNullOrWhiteSpace(apiHash))
+            {
+                _telegramOptions.ApiHash = apiHash;
+                break;
+            }
+
+            SysConsole.WriteLine("API hash cannot be empty.");
         }
     }
 

@@ -4,11 +4,11 @@ using Microsoft.Extensions.Logging;
 namespace Infrastructure.Sessions;
 
 /// <summary>
-/// In-memory MemoryStream backing WTelegramClient's session.
+/// In-memory stream backing WTelegramClient's session.
 /// Auto-flushes the latest bytes to <see cref="IUserSessionStore"/> on close
 /// and on each write (debounced).
 /// </summary>
-internal sealed class PostgresSessionStream : Stream
+internal sealed class SessionStream : Stream
 {
     private static readonly TimeSpan DebounceInterval = TimeSpan.FromSeconds(1);
 
@@ -24,7 +24,7 @@ internal sealed class PostgresSessionStream : Stream
     private bool _dirty;
     private bool _disposed;
 
-    public PostgresSessionStream(long userId, byte[]? initial, IUserSessionStore store, ILogger logger)
+    public SessionStream(long userId, byte[]? initial, IUserSessionStore store, ILogger logger)
     {
         _userId = userId;
         _store = store;
@@ -50,9 +50,8 @@ internal sealed class PostgresSessionStream : Stream
             _lastFlush = DateTime.UtcNow;
         }
 
-        // Synchronous: the very first auth_key MUST be in Postgres before this returns,
-        // otherwise a non-graceful shutdown (VS "Stop Debugging", Ctrl-C, crash) would
-        // lose the session and force the user to log in again on the next start.
+        // Persist the first auth key before returning so an abrupt shutdown does not
+        // force the user to log in again on the next start.
         try
         {
             _store.SaveAsync(_userId, snapshot, phone, displayName).GetAwaiter().GetResult();
@@ -139,8 +138,8 @@ internal sealed class PostgresSessionStream : Stream
     }
 
     /// <summary>
-    /// Synchronously flushes any pending bytes. Used on Dispose so the process
-    /// can't exit before the latest auth_key / salt rotation has landed in Postgres.
+    /// Synchronously flushes pending bytes on dispose so the latest auth key and
+    /// salt rotation are durable before the process exits.
     /// </summary>
     private void FlushSync()
     {
