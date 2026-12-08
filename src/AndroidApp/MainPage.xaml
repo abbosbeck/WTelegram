@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="WTelegram.AndroidApp.MainPage"
+             Title="WTelegram"
+             BackgroundColor="{StaticResource PageBackground}">
+    <ScrollView>
+        <VerticalStackLayout Padding="20,18,20,36" Spacing="16">
+            <VerticalStackLayout Spacing="4">
+                <Label Text="WTelegram" FontSize="30" FontAttributes="Bold" TextColor="{StaticResource PrimaryText}" />
+                <Label Text="Your Telegram media, organized." FontSize="15" TextColor="{StaticResource SecondaryText}" />
+            </VerticalStackLayout>
+
+            <Border x:Name="LoginCard" BackgroundColor="{StaticResource CardBackground}" StrokeThickness="0" StrokeShape="RoundRectangle 22" Padding="18">
+                <VerticalStackLayout Spacing="14">
+                    <Label Text="Connect your account" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource PrimaryText}" />
+                    <Label Text="Get your API ID and hash at my.telegram.org. The API hash is stored in Android secure storage." FontSize="13" TextColor="{StaticResource SecondaryText}" />
+                    <VerticalStackLayout x:Name="CredentialsPanel" Spacing="10">
+                        <Entry x:Name="ApiIdEntry" Placeholder="Telegram API ID" Keyboard="Numeric" ClearButtonVisibility="WhileEditing" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Entry x:Name="ApiHashEntry" Placeholder="Telegram API hash" IsPassword="True" ClearButtonVisibility="WhileEditing" />
+                            <Button x:Name="ApiHashVisibilityButton" Grid.Column="1" Text="Show" Clicked="OnToggleApiHashVisibilityClicked" BackgroundColor="#EDF2FF" TextColor="{StaticResource Accent}" CornerRadius="12" />
+                        </Grid>
+                        <Button x:Name="ConnectButton" Text="Connect Telegram" Clicked="OnConnectClicked" BackgroundColor="{StaticResource Accent}" TextColor="White" CornerRadius="14" HeightRequest="52" FontAttributes="Bold" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout x:Name="PhoneStep" IsVisible="False" Spacing="10">
+                        <Label Text="Sign in" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource PrimaryText}" />
+                        <Entry x:Name="PhoneEntry" Placeholder="Phone number, e.g. +12025550123" Keyboard="Telephone" />
+                        <Button Text="Send verification code" Clicked="OnSubmitPhoneClicked" BackgroundColor="{StaticResource Accent}" TextColor="White" CornerRadius="14" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout x:Name="CodeStep" IsVisible="False" Spacing="10">
+                        <Label Text="Enter the code from Telegram" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource PrimaryText}" />
+                        <Entry x:Name="CodeEntry" Placeholder="Verification code" Keyboard="Numeric" />
+                        <Button Text="Verify code" Clicked="OnSubmitCodeClicked" BackgroundColor="{StaticResource Accent}" TextColor="White" CornerRadius="14" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout x:Name="PasswordStep" IsVisible="False" Spacing="10">
+                        <Label Text="Two-step verification" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource PrimaryText}" />
+                        <Entry x:Name="PasswordEntry" Placeholder="Telegram 2-step verification password" IsPassword="True" />
+                        <Button Text="Finish sign in" Clicked="OnSubmitPasswordClicked" BackgroundColor="{StaticResource Accent}" TextColor="White" CornerRadius="14" />
+                    </VerticalStackLayout>
+                    <Button x:Name="CancelLoginButton" Text="Cancel sign in" Clicked="OnCancelLoginClicked" IsVisible="False" BackgroundColor="Transparent" TextColor="{StaticResource SecondaryText}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Label x:Name="StatusLabel" Text="Add your Telegram API credentials to get started." FontSize="13" TextColor="{StaticResource SecondaryText}" />
+
+            <VerticalStackLayout x:Name="Dashboard" IsVisible="False" Spacing="14">
+                <Border BackgroundColor="{StaticResource CardBackground}" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="8">
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                        <Button x:Name="ChatsTabButton" Grid.Column="0" Text="Chats" Clicked="OnChatsTabClicked" BackgroundColor="{StaticResource Accent}" TextColor="White" CornerRadius="12" />
+                        <Button x:Name="StoriesTabButton" Grid.Column="1" Text="Stories" Clicked="OnStoriesTabClicked" BackgroundColor="Transparent" TextColor="{StaticResource PrimaryText}" CornerRadius="12" />
+                        <Button x:Name="LinksTabButton" Grid.Column="2" Text="Message link" Clicked="OnLinksTabClicked" BackgroundColor="Transparent" TextColor="{StaticResource PrimaryText}" CornerRadius="12" />
+                    </Grid>
+                </Border>
+
+                <Border x:Name="ChatsPanel" BackgroundColor="{StaticResource CardBackground}" StrokeThickness="0" StrokeShape="RoundRectangle 22" Padding="16">
+                    <VerticalStackLayout Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="Your chats" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource PrimaryText}" VerticalOptions="Center" />
+                            <Button Grid.Column="1" Text="Refresh" Clicked="OnRefreshChatsClicked" BackgroundColor="#EDF2FF" TextColor="{StaticResource Accent}" CornerRadius="12" />
+                        </Grid>
+                        <Entry x:Name="ChatFilterEntry" Placeholder="Filter chats" TextChanged="OnChatFilterChanged" />
+                        <VerticalStackLayout x:Name="ChatsList" Spacing="8" />
+                        <BoxView HeightRequest="1" Color="#E9EDF4" Margin="0,6" />
+                        <Label x:Name="SelectedChatLabel" Text="Choose a chat to browse its media" FontSize="16" FontAttributes="Bold" TextColor="{StaticResource PrimaryText}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Entry x:Name="SearchEntry" Placeholder="Search messages in this chat" />
+                            <Button Grid.Column="1" Text="Search" Clicked="OnSearchClicked" BackgroundColor="{StaticResource Accent}" TextColor="White" CornerRadius="12" />
+                        </Grid>
+                        <VerticalStackLayout x:Name="MediaItemsList" Spacing="8" />
+                        <Button x:Name="DownloadButton" Text="Download selected" Clicked="OnDownloadClicked" IsVisible="False" BackgroundColor="{StaticResource Accent}" TextColor="White" CornerRadius="14" HeightRequest="50" FontAttributes="Bold" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border x:Name="StoriesPanel" IsVisible="False" BackgroundColor="{StaticResource CardBackground}" StrokeThickness="0" StrokeShape="RoundRectangle 22" Padding="18">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="Stories" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource PrimaryText}" />
+                        <Label Text="Enter a public username or a chat ID, then choose which stories to browse." FontSize="13" TextColor="{StaticResource SecondaryText}" />
+                        <Entry x:Name="StoryPeerEntry" Placeholder="Username or chat ID" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Text="Active stories" Clicked="OnActiveStoriesClicked" BackgroundColor="{StaticResource Accent}" TextColor="White" CornerRadius="12" />
+                            <Button Grid.Column="1" Text="Pinned stories" Clicked="OnPinnedStoriesClicked" BackgroundColor="#EDF2FF" TextColor="{StaticResource Accent}" CornerRadius="12" />
+                        </Grid>
+                        <VerticalStackLayout x:Name="StoryItemsList" Spacing="8" />
+                        <Button x:Name="StoryDownloadButton" Text="Download selected" Clicked="OnStoryDownloadClicked" IsVisible="False" BackgroundColor="{StaticResource Accent}" TextColor="White" CornerRadius="14" HeightRequest="50" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Border x:Name="LinksPanel" IsVisible="False" BackgroundColor="{StaticResource CardBackground}" StrokeThickness="0" StrokeShape="RoundRectangle 22" Padding="18">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="Download from a message link" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource PrimaryText}" />
+                        <Label Text="Supports public t.me links and private channel links for chats you have joined." FontSize="13" TextColor="{StaticResource SecondaryText}" />
+                        <Entry x:Name="MessageLinkEntry" Placeholder="https://t.me/channel/123" Keyboard="Url" />
+                        <Button Text="Find media" Clicked="OnResolveLinkClicked" BackgroundColor="{StaticResource Accent}" TextColor="White" CornerRadius="14" HeightRequest="50" />
+                        <VerticalStackLayout x:Name="LinkItemsList" Spacing="8" />
+                        <Button x:Name="LinkDownloadButton" Text="Download media" Clicked="OnLinkDownloadClicked" IsVisible="False" BackgroundColor="{StaticResource Accent}" TextColor="White" CornerRadius="14" HeightRequest="50" />
+                    </VerticalStackLayout>
+                </Border>
+                <Button x:Name="ShareButton" Text="Share latest download" Clicked="OnShareClicked" IsVisible="False" BackgroundColor="#EDF2FF" TextColor="{StaticResource Accent}" CornerRadius="14" />
+            </VerticalStackLayout>
+
+            <Label Text="Downloads and Telegram session data stay in this app's private storage. Use Share after a download to export a file." FontSize="12" TextColor="{StaticResource SecondaryText}" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

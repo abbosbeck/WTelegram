@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Application xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="WTelegram.AndroidApp.App">
+    <Application.Resources>
+        <ResourceDictionary>
+            <Color x:Key="PageBackground">#F3F6FB</Color>
+            <Color x:Key="CardBackground">#FFFFFF</Color>
+            <Color x:Key="Accent">#3978F6</Color>
+            <Color x:Key="PrimaryText">#172033</Color>
+            <Color x:Key="SecondaryText">#667085</Color>
+            <Style TargetType="Entry">
+                <Setter Property="TextColor" Value="{StaticResource PrimaryText}" />
+                <Setter Property="PlaceholderColor" Value="{StaticResource SecondaryText}" />
+                <Setter Property="BackgroundColor" Value="#F6F8FC" />
+                <Setter Property="HeightRequest" Value="52" />
+                <Setter Property="ClearButtonVisibility" Value="WhileEditing" />
+            </Style>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

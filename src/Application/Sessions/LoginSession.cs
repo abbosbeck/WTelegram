@@ -3,9 +3,9 @@ using WTelegram;
 namespace Application.Sessions;
 
 /// <summary>
-/// A login flow being driven interactively (by the console today, by the bot tomorrow).
+/// An interactive login flow driven by the console, bot, or Android UI.
 /// Each state is exposed as a TaskCompletionSource so the driver can asynchronously feed
-/// the phone / code / 2FA password whenever the user provides it.
+/// the phone, code, or 2FA password when the user provides it.
 /// </summary>
 public sealed class LoginSession
 {
@@ -17,6 +17,8 @@ public sealed class LoginSession
     private readonly TaskCompletionSource<string> _codeTcs =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource<string> _passwordTcs =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _passwordPromptTcs =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public LoginSession(long userId, Client? client = null)
@@ -35,7 +37,12 @@ public sealed class LoginSession
 
     public Task<string> AwaitPhoneAsync() => _phoneTcs.Task;
     public Task<string> AwaitCodeAsync() => _codeTcs.Task;
-    public Task<string> AwaitPasswordAsync() => _passwordTcs.Task;
+    public Task<string> AwaitPasswordAsync()
+    {
+        _passwordPromptTcs.TrySetResult();
+        return _passwordTcs.Task;
+    }
+    public Task PasswordPromptRequested => _passwordPromptTcs.Task;
 
     public void Cancel()
     {

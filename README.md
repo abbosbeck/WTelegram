@@ -125,6 +125,24 @@ Videos land in `OutputDirectory`. Existing filenames are suffixed with the messa
 
 ---
 
+## Android app (experimental)
+
+The Android client is a separate .NET MAUI project and solution, so it does not change the existing console or bot applications. It reuses the Telegram session, chat, search, story, message-link, and media-download services.
+
+The mobile UI supports browsing chats, searching messages, downloading selected media, viewing active or pinned stories, and resolving public or private `t.me` message links. Web-video URL downloads remain available only in the existing desktop console app.
+
+### Build and run
+
+- Install the .NET 10 SDK, the Android workload (`dotnet workload install android`), a JDK, and the Android SDK (through Android Studio or Visual Studio's Android tooling).
+- From the repository root, restore Android workloads for the Android-only solution with `dotnet workload restore WTelegram.Android.slnx`. Don't run workload restore without a project or solution: this repository also has a legacy solution file that is not used by the current apps.
+- Open `WTelegram.Android.slnx` in Visual Studio, select an Android emulator or device, and run `src/AndroidApp/AndroidApp.csproj`.
+- Or build from the repository root with `dotnet build src/AndroidApp/AndroidApp.csproj -f net10.0-android36.0`.
+- On first launch, enter the Telegram API ID and hash, then sign in with your phone number, Telegram code, and 2-step password if requested.
+
+The Android app stores the API hash using Android secure storage and keeps Telegram session data and downloads inside its private app storage. Use **Share latest download** to export or save the downloaded file elsewhere. Android builds require the Android SDK and JDK in addition to the .NET workload.
+
+---
+
 ## Security notes
 
 - **Never commit your `ApiHash`** — it's effectively a credential. Use user-secrets, env vars, or `appsettings.Local.json`.
